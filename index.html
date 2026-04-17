@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Library System</title>
+
+  <style>
+    table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+th, td {
+  padding: 10px;
+  text-align: center;
+}
+
+tr:nth-child(even) {
+  background-color: #f2f2f2;
+}
+
+tr:hover {
+  background-color: #ddd;
+}
+    body {
+      font-family: Arial;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 0;
+      text-align: center;
+    }
+
+    h1 {
+      background: #2c3e50;
+      color: white;
+      padding: 15px;
+      margin: 0;
+    }
+
+    .container {
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      margin: 20px auto;
+      width: 80%;
+      max-width: 500px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    input {
+      width: 80%;
+      padding: 10px;
+      margin: 8px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      background: #3498db;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #2980b9;
+    }
+
+    #bookList p, #studentData p {
+      background: #ecf0f1;
+      padding: 8px;
+      border-radius: 5px;
+    }
+
+    #reminderBox p {
+      background: #ffe6e6;
+      padding: 10px;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>📚 Library Management System</h1>
+
+  <div class="container">
+
+    <!-- 📚 Add Book -->
+    <div class="card">
+      <h2>Add Book</h2>
+      <input type="text" id="bookName" placeholder="Enter book name">
+      <input type="number" id="stock" placeholder="Enter stock">
+      <br>
+      <button onclick="addBook()">Add Book</button>
+    </div>
+
+    <!-- 📖 Book List -->
+    <div class="card">
+      <h2>Book List</h2>
+      <div id="bookList"></div>
+    </div>
+
+    <!-- 👨‍🎓 Student -->
+    <div class="card">
+      <h2>Student Dashboard</h2>
+      <input type="text" id="studentName" placeholder="Student name">
+      <input type="text" id="bookTitle" placeholder="Book name">
+      <br>
+      <button onclick="issueBook()">Issue Book</button>
+
+      <div id="studentData"></div>
+    </div>
+
+    <!-- 🔔 Reminder -->
+    <div class="card">
+      <h2>🔔 Reminder Alerts</h2>
+      <div id="reminderBox"></div>
+    </div>
+
+    <div class="card">
+  <h2>📊 Admin Dashboard</h2>
+  <button onclick="loadAdmin()">Load Data</button>
+  <div id="adminData"></div>
+</div>
+
+  </div>
+
+  <!-- ⚠️ KEEP YOUR SCRIPT SAME BELOW -->
+</body>
+</html>
+
+  <script type="module">
+
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, doc, setDoc, getDoc } 
+    from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+          apiKey: "AIzaSyD-BDPF8VMfXpee0v7YupBRYDwmK31nyw8",
+    authDomain: "library-system-ed262.firebaseapp.com",
+    projectId: "library-system-ed262",
+    storageBucket: "library-system-ed262.firebasestorage.app",
+    messagingSenderId: "854566361748",
+    appId: "1:854566361748:web:83ac3b059188b6fec5f281",
+    measurementId: "G-ELV196G1ZC"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // 📚 ADD BOOK (CASE SAFE)
+    
+   
+    async function addBook() {
+  let originalName = document.getElementById("bookName").value.trim();
+  let searchName = originalName.toLowerCase();
+  let stock = Number(document.getElementById("stock").value);
+
+  if (!originalName || stock <= 0) {
+    alert("Enter valid book name and stock");
+    return;
+  }
+
+  try {
+    const bookRef = doc(db, "books", searchName);
+    const docSnap = await getDoc(bookRef);
+
+    if (docSnap.exists()) {
+      let oldStock = docSnap.data().stock;
+
+      await setDoc(bookRef, {
+        title: docSnap.data().title, // keep original name
+        stock: oldStock + stock
+      });
+
+      alert("Stock updated!");
+    } else {
+      await setDoc(bookRef, {
+        title: originalName,
+        stock: stock
+      });
+
+      alert("Book added!");
+    }
+
+    loadBooks();
+
+  } catch (error) {
+    console.log(error);
+  }
+}
+
+    // 📊 LOAD BOOKS
+    async function loadBooks() {
+      const snapshot = await getDocs(collection(db, "books"));
+
+      let output = "";
+      snapshot.forEach((docItem) => {
+        const data = docItem.data();
+        output += `<p>${data.title} - Stock: ${data.stock}</p>`;
+      });
+
+      document.getElementById("bookList").innerHTML = output;
+    }
+
+    // 👨‍🎓 ISSUE BOOK (REDUCE STOCK)
+    async function issueBook() {
+  let name = document.getElementById("studentName").value.trim();
+  let bookInput = document.getElementById("bookTitle").value.trim().toLowerCase();
+
+  if (!name || !bookInput) {
+    alert("Enter student name and book");
+    return;
+  }
+
+  try {
+    const bookRef = doc(db, "books", bookInput);
+    const docSnap = await getDoc(bookRef);
+
+    if (!docSnap.exists()) {
+      alert("Book not found");
+      return;
+    }
+
+    let data = docSnap.data();
+
+    if (data.stock <= 0) {
+      alert("Book out of stock");
+      return;
+    }
+
+    // 📉 reduce stock
+    await setDoc(bookRef, {
+      title: data.title,
+      stock: data.stock - 1
+    });
+
+    // 📅 return date
+    const returnDate = new Date();
+    returnDate.setDate(returnDate.getDate() + 7);
+
+    await setDoc(doc(db, "students", name), {
+      book: data.title,
+      returnDate: returnDate.toDateString()
+    });
+
+    alert("Book Issued!");
+    loadBooks();
+    loadStudent(name);
+    checkReminders();
+
+  } catch (error) {
+    console.log(error);
+  }
+}
+
+    // 📊 STUDENT DASHBOARD
+    async function loadStudent(name) {
+      const docSnap = await getDoc(doc(db, "students", name));
+
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+
+        const today = new Date();
+        const returnDate = new Date(data.returnDate);
+
+        const diffDays = Math.ceil((returnDate - today) / (1000 * 60 * 60 * 24));
+
+        let warning = "";
+
+        if (diffDays <= 3 && diffDays > 0) {
+          warning = `<p style="color:red;">⚠️ Only ${diffDays} day(s) left!</p>`;
+        } else if (diffDays === 0) {
+          warning = `<p style="color:red;">⚠️ Return TODAY!</p>`;
+        } else if (diffDays < 0) {
+          warning = `<p style="color:red;">⚠️ OVERDUE!</p>`;
+        }
+
+        document.getElementById("studentData").innerHTML = `
+          <p><b>Name:</b> ${name}</p>
+          <p><b>Book:</b> ${data.book}</p>
+          <p><b>Return Date:</b> ${data.returnDate}</p>
+          <p><b>Days Left:</b> ${diffDays}</p>
+          ${warning}
+        `;
+      }
+    }
+
+    // 🔔 REMINDER SYSTEM
+    async function checkReminders() {
+      const snapshot = await getDocs(collection(db, "students"));
+
+      let output = "";
+      const today = new Date();
+
+      snapshot.forEach((docItem) => {
+        const data = docItem.data();
+        const name = docItem.id;
+
+        const returnDate = new Date(data.returnDate);
+        const diffDays = Math.ceil((returnDate - today) / (1000 * 60 * 60 * 24));
+
+        if (diffDays <= 3) {
+          if (diffDays > 0) {
+            output += `<p style="color:red;">⚠️ ${name} must return "${data.book}" in ${diffDays} day(s)</p>`;
+          } else if (diffDays === 0) {
+            output += `<p style="color:red;">⚠️ ${name} must return "${data.book}" TODAY</p>`;
+          } else {
+            output += `<p style="color:red;">❌ ${name} is OVERDUE for "${data.book}"</p>`;
+          }
+        }
+      });
+
+      document.getElementById("reminderBox").innerHTML = output || "No alerts";
+    }
+   
+async function loadAdmin() {
+
+  let output = `
+    <h3>📚 Books</h3>
+    <table border="1" style="width:100%; border-collapse:collapse; margin-bottom:20px;">
+      <tr style="background:#3498db; color:white;">
+        <th>Book Name</th>
+        <th>Stock</th>
+      </tr>
+  `;
+
+  const booksSnapshot = await getDocs(collection(db, "books"));
+
+  booksSnapshot.forEach((docItem) => {
+    const data = docItem.data();
+
+    output += `
+      <tr>
+        <td>${data.title}</td>
+        <td>${data.stock}</td>
+      </tr>
+    `;
+  });
+
+  output += `</table>`;
+
+  output += `
+    <h3>👨‍🎓 Students</h3>
+    <table border="1" style="width:100%; border-collapse:collapse;">
+      <tr style="background:#2ecc71; color:white;">
+        <th>Name</th>
+        <th>Book</th>
+        <th>Return Date</th>
+      </tr>
+  `;
+
+  const studentsSnapshot = await getDocs(collection(db, "students"));
+
+  studentsSnapshot.forEach((docItem) => {
+    const data = docItem.data();
+
+    output += `
+      <tr>
+        <td>${docItem.id}</td>
+        <td>${data.book}</td>
+        <td>${data.returnDate}</td>
+      </tr>
+    `;
+  });
+
+  output += `</table>`;
+
+  document.getElementById("adminData").innerHTML = output;
+}
+
+    // 🌍 GLOBAL
+    window.addBook = addBook;
+    window.issueBook = issueBook;
+
+    // 🚀 INITIAL LOAD
+    loadBooks();
+    checkReminders();
+    window.loadAdmin=loadAdmin;
+
+  </script>
+
+</body>
+</html>
